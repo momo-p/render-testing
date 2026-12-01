@@ -3,7 +3,7 @@ name: build
 on:
   push:
     branches: [main]
-    paths: [Dockerfile, .github/workflows/build.yml]
+    paths: [Dockerfile, blender.Dockerfile, .github/workflows/build.yml]
   workflow_dispatch:
 
 permissions:
@@ -34,3 +34,17 @@ jobs:
           docker tag "$IMAGE:latest" "$IMAGE:${GITHUB_SHA::7}"
           docker push "$IMAGE:latest"
           docker push "$IMAGE:${GITHUB_SHA::7}"
+  blender:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build
+        run: |
+          echo "IMAGE=ghcr.io/${GITHUB_REPOSITORY,,}" >> "$GITHUB_ENV"
+          docker build -f blender.Dockerfile -t "ghcr.io/${GITHUB_REPOSITORY,,}:blender" .
+      - name: Smoke test
+        run: docker run --rm "$IMAGE:blender" sh -c 'blender -b --version && ffmpeg -version | head -1 && test -x /usr/sbin/sshd'
+      - name: Push
+        run: |
+          echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+          docker push "$IMAGE:blender"
